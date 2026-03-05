@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Etherium Database</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <style>
+    html, body { height: 100%; margin: 0; font-size: 0.875rem; }
+    body { padding-top: 56px; }
+    #app { display: flex; flex-direction: column; min-height: 100vh; }
+
+    /* ── Navbar ──────────────────────────────────────────────────── */
+    .app-navbar {
+      background-color: #0d2461 !important;
+      position: fixed; top: 0; left: 0; right: 0;
+      z-index: 1030; height: 56px;
+    }
+
+    /* ── Sidebar ─────────────────────────────────────────────────── */
+    .sidebar {
+      width: 240px; min-width: 240px;
+      height: calc(100vh - 56px);
+      position: sticky; top: 56px;
+      overflow-y: hidden;
+      display: flex; flex-direction: column;
+    }
+    .sidebar-inner {
+      flex: 1; overflow-y: hidden;
+      display: flex; flex-direction: column;
+      justify-content: space-between;
+    }
+    [data-bs-theme="dark"]  .sidebar { background-color: #1a1d21; border-right: 1px solid #2d3035; }
+    [data-bs-theme="light"] .sidebar { background-color: #f1f3f5; border-right: 1px solid #dee2e6; }
+
+    /* ── Ethereum logo glow ──────────────────────────────────────── */
+    .eth-logo { height: 32px; width: auto; filter: drop-shadow(0 0 6px rgba(167,139,250,0.5)); }
+
+    /* ── Address ─────────────────────────────────────────────────── */
+    .addr-link { font-family: monospace; font-size: 0.75rem; white-space: nowrap; text-decoration: none; }
+    .addr-link:hover { text-decoration: underline; }
+
+    /* ── Editable cells ─────────────────────────────────────────── */
+    .editable-cell:hover { background-color: rgba(13,110,253,.08); }
+    .cell-select {
+      width: auto; min-width: 52px;
+      background-color: transparent; border: none;
+      padding: 0 1.4rem 0 0; font-size: 0.8rem; cursor: pointer;
+    }
+    [data-bs-theme="dark"]  .cell-select { color: #dee2e6; }
+    [data-bs-theme="light"] .cell-select { color: #212529; }
+
+    /* ── Disabled rows ──────────────────────────────────────────── */
+    tr.row-disabled { opacity: 0.42; }
+    tr.row-disabled td, tr.row-disabled select { pointer-events: none; }
+
+    /* ── Updated row highlight ───────────────────────────────────── */
+    tr.row-updated { background-color: rgba(220,53,69,.18) !important; }
+    tr.row-updated td { border-color: rgba(220,53,69,.3); }
+
+    /* ── Tier badges ────────────────────────────────────────────── */
+    .badge-L1 { background-color: #6c757d; }
+    .badge-L2 { background-color: #0dcaf0; color: #000; }
+    .badge-L3 { background-color: #198754; }
+    .badge-L4 { background-color: #fd7e14; }
+    .badge-L5 { background-color: #dc3545; }
+
+    /* ── Source badges ───────────────────────────────────────────── */
+    .badge-source-R { background-color: #dc3545; }
+    .badge-source-H { background-color: #6c757d; }
+
+    /* ── Table ───────────────────────────────────────────────────── */
+    .table-container { overflow-x: auto; }
+    .table th, .table td { vertical-align: middle; white-space: nowrap; }
+
+    /* ── Sidebar filter items ────────────────────────────────────── */
+    .filter-group { margin-bottom: 0.3rem; }
+    .filter-title {
+      font-size: 0.65rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.5px; margin-bottom: 0.1rem;
+      padding: 0.1rem 0.4rem;
+    }
+    [data-bs-theme="dark"]  .filter-title { color: #9ca3af; }
+    [data-bs-theme="light"] .filter-title { color: #6b7280; }
+
+    .filter-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0.08rem 0.5rem; cursor: pointer; border-radius: 0.25rem;
+      font-size: 0.74rem; transition: background-color 0.15s;
+      user-select: none; line-height: 1.5;
+    }
+    .filter-item:hover { background-color: rgba(13,110,253,.1); }
+    .filter-item.active {
+      background-color: #0d6efd; color: #fff !important;
+    }
+    .filter-item.active .filter-count { color: #fff; }
+    .filter-count { font-size: 0.7rem; opacity: 0.7; }
+
+    /* ── Info bar ────────────────────────────────────────────────── */
+    .info-bar { font-size: 0.82rem; }
+    .info-bar .updating-status {
+      color: #f59e0b; font-size: 0.8rem;
+    }
+
+    /* ── Language buttons ────────────────────────────────────────── */
+    .lang-btn { font-size: 0.78rem; padding: 0.2rem 0.5rem; }
+    .lang-btn.active { background-color: #fff; color: #0d2461; }
+
+    /* ── Fetch Progress Toast (bottom-right) ─────────────────────── */
+    .fetch-toast {
+      position: fixed; bottom: 24px; right: 24px; z-index: 9999;
+      min-width: 280px; max-width: 340px;
+      border-radius: .5rem; overflow: hidden;
+      box-shadow: 0 4px 24px rgba(0,0,0,.35);
+      animation: toastIn .2s ease;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    [data-bs-theme="dark"]  .fetch-toast { background: #1a1d21; border: 1px solid #2d3035; }
+    [data-bs-theme="light"] .fetch-toast { background: #fff;    border: 1px solid #dee2e6; }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ═══ Navbar ═══════════════════════════════════════════════════ -->
+  <nav class="navbar navbar-dark navbar-expand-lg border-bottom px-3 app-navbar">
+
+    <span class="navbar-brand fw-bold me-auto d-flex align-items-center gap-2">
+      <svg class="eth-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 784.37 1277.39">
+        <polygon fill="#8C8C8C" points="392.07,0 0,650.54 392.07,882.29 392.07,472.33"/>
+        <polygon fill="#343434" points="392.07,0 383.5,29.11 383.5,873.74 392.07,882.29 784.13,650.54"/>
+        <polygon fill="#8C8C8C" points="392.07,1277.39 392.07,956.52 0,724.89"/>
+        <polygon fill="#3C3C3B" points="392.07,956.52 387.24,962.41 387.24,1277.38 392.07,1277.39 784.37,724.89"/>
+        <polygon fill="#393939" points="0,650.54 392.07,882.29 392.07,472.33"/>
+        <polygon fill="#141414" points="392.07,882.29 784.13,650.54 392.07,472.33"/>
+      </svg>
+      <span class="text-white">[[ t.title ]]</span>
+    </span>
+
+    <div class="d-flex align-items-center gap-2">
+      <!-- Theme toggle -->
+      <button class="btn btn-sm btn-outline-light" @click="toggleTheme">
+        <i :class="theme==='dark' ? 'fas fa-sun' : 'fas fa-moon'"></i>
+      </button>
+
+      <!-- Language buttons -->
+      <button class="btn btn-sm btn-outline-light lang-btn"
+              :class="{active: currentLang==='en'}"
+              @click="currentLang='en'">EN</button>
+      <button class="btn btn-sm btn-outline-light lang-btn"
+              :class="{active: currentLang==='zh'}"
+              @click="currentLang='zh'">中文</button>
+      <button class="btn btn-sm btn-outline-light lang-btn"
+              :class="{active: currentLang==='vi'}"
+              @click="currentLang='vi'">VI</button>
+
+      <!-- Download CSV -->
+      <a :href="csvExportUrl" class="btn btn-sm btn-success ms-1">
+        <i class="fas fa-download me-1"></i>[[ t.downloadCSV ]]
+      </a>
+
+    </div>
+  </nav>
+
+  <!-- ═══ Body ════════════════════════════════════════════════════ -->
+  <div class="d-flex flex-grow-1">
+
+    <!-- ─── Sidebar ───────────────────────────────────────────── -->
+    <div class="sidebar">
+    <div class="sidebar-inner p-2">
+
+      <!-- DATA SOURCE -->
+      <div class="filter-group">
+        <div class="filter-title">[[ t.dataSource ]]</div>
+        <div class="filter-item" :class="{active: filters.source === 'R'}"
+             @click="toggleFilter('source','R')">
+          <span>R [[ t.realTime ]]</span>
+          <span class="filter-count">[[ filterCounts.source && filterCounts.source['R'] || 0 ]]</span>
+        </div>
+        <div class="filter-item" :class="{active: filters.source === 'H'}"
+             @click="toggleFilter('source','H')">
+          <span>H [[ t.historical ]]</span>
+          <span class="filter-count">[[ filterCounts.source && filterCounts.source['H'] || 0 ]]</span>
+        </div>
+      </div>
+
+      <!-- CLIENT TYPE -->
+      <div class="filter-group">
+        <div class="filter-title">[[ t.clientType ]]</div>
+        <div class="filter-item" :class="{active: filters.type === 'U'}"
+             @click="toggleFilter('type','U')">
+          <span>U [[ t.realUser ]]</span>
+          <span class="filter-count">[[ filterCounts.type && filterCounts.type['U'] || 0 ]]</span>
+        </div>
+        <div class="filter-item" :class="{active: filters.type === 'E'}"
+             @click="toggleFilter('type','E')">
+          <span>E [[ t.exchange ]]</span>
+          <span class="filter-count">[[ filterCounts.type && filterCounts.type['E'] || 0 ]]</span>
+        </div>
+        <div class="filter-item" :class="{active: filters.type === 'S'}"
+             @click="toggleFilter('type','S')">
+          <span>S [[ t.script ]]</span>
+          <span class="filter-count">[[ filterCounts.type && filterCounts.type['S'] || 0 ]]</span>
+        </div>
+        <div class="filter-item" :class="{active: filters.type === 'AP'}"
+             @click="toggleFilter('type','AP')">
+          <span>AP [[ t.malicious ]]</span>
+          <span class="filter-count">[[ filterCounts.type && filterCounts.type['AP'] || 0 ]]</span>
+        </div>
+        <div class="filter-item" :class="{active: filters.type === 'A'}"
+             @click="toggleFilter('type','A')">
+          <span>A [[ t.bridge ]]</span>
+          <span class="filter-count">[[ filterCounts.type && filterCounts.type['A'] || 0 ]]</span>
+        </div>
+      </div>
+
+      <!-- CLIENT TIER -->
+      <div class="filter-group">
+        <div class="filter-title">[[ t.clientTier ]]</div>
+        <div v-for="opt in ['L1','L2','L3','L4','L5']" :key="'tier-'+opt"
+             class="filter-item" :class="{active: filters.tier === opt}"
+             @click="toggleFilter('tier', opt)">
+          <span>[[ opt ]] [[ tierLabel(opt) ]]</span>
+          <span class="filter-count">[[ filterCounts.tier && filterCounts.tier[opt] || 0 ]]</span>
+        </div>
+      </div>
+
+      <!-- REVIEW -->
+      <div class="filter-group">
+        <div class="filter-title">[[ t.review ]]</div>
+        <div class="filter-item" :class="{active: filters.review === 'A'}"
+             @click="toggleFilter('review','A')">
+          <span>A [[ t.auto ]]</span>
+          <span class="filter-count">[[ filterCounts.review && filterCounts.review['A'] || 0 ]]</span>
+        </div>
+        <div class="filter-item" :class="{active: filters.review === 'M'}"
+             @click="toggleFilter('review','M')">
+          <span>M [[ t.manual ]]</span>
+          <span class="filter-count">[[ filterCounts.review && filterCounts.review['M'] || 0 ]]</span>
+        </div>
+      </div>
+
+      <!-- FREQ CYCLE -->
+      <div class="filter-group">
+        <div class="filter-title">[[ t.freqCycle ]]</div>
+        <div class="filter-item" :class="{active: filters.freq_cycle === 'D'}"
+             @click="toggleFilter('freq_cycle','D')">
+          <span>D [[ t.day ]]</span>
+          <span class="filter-count">[[ filterCounts.freq_cycle && filterCounts.freq_cycle['D'] || 0 ]]</span>
+        </div>
+        <div class="filter-item" :class="{active: filters.freq_cycle === 'W'}"
+             @click="toggleFilter('freq_cycle','W')">
+          <span>W [[ t.week ]]</span>
+          <span class="filter-count">[[ filterCounts.freq_cycle && filterCounts.freq_cycle['W'] || 0 ]]</span>
+        </div>
+        <div class="filter-item" :class="{active: filters.freq_cycle === 'M'}"
+             @click="toggleFilter('freq_cycle','M')">
+          <span>M [[ t.month ]]</span>
+          <span class="filter-count">[[ filterCounts.freq_cycle && filterCounts.freq_cycle['M'] || 0 ]]</span>
+        </div>
+        <div class="filter-item" :class="{active: filters.freq_cycle === 'Y'}"
+             @click="toggleFilter('freq_cycle','Y')">
+          <span>Y [[ t.year ]]</span>
+          <span class="filter-count">[[ filterCounts.freq_cycle && filterCounts.freq_cycle['Y'] || 0 ]]</span>
+        </div>
+      </div>
+
+      <!-- FREQ TIER -->
+      <div class="filter-group">
+        <div class="filter-title">[[ t.freqTier ]]</div>
+        <div v-for="opt in ['F1','F2','F3','F4','F5']" :key="'ft-'+opt"
+             class="filter-item" :class="{active: filters.freq_tier === opt}"
+             @click="toggleFilter('freq_tier', opt)">
+          <span>[[ opt ]] [[ freqTierLabel(opt) ]]</span>
+          <span class="filter-count">[[ filterCounts.freq_tier && filterCounts.freq_tier[opt] || 0 ]]</span>
+        </div>
+      </div>
+
+      <!-- ADDRESS PURITY -->
+      <div class="filter-group">
+        <div class="filter-title">[[ t.addressPurity ]]</div>
+        <div class="filter-item" :class="{active: filters.purity === 'C'}"
+             @click="toggleFilter('purity','C')">
+          <span>C [[ t.clean ]]</span>
+          <span class="filter-count">[[ filterCounts.purity && filterCounts.purity['C'] || 0 ]]</span>
+        </div>
+        <div class="filter-item" :class="{active: filters.purity === 'P'}"
+             @click="toggleFilter('purity','P')">
+          <span>P [[ t.toxic ]]</span>
+          <span class="filter-count">[[ filterCounts.purity && filterCounts.purity['P'] || 0 ]]</span>
+        </div>
+      </div>
+
+      <!-- HAS TC -->
+      <div class="filter-group">
+        <div class="filter-title">[[ t.hasTC ]]</div>
+        <div class="filter-item" :class="{active: filters.has_tc === 'No'}"
+             @click="toggleFilter('has_tc','No')">
+          <span>N [[ t.tcNo ]]</span>
+          <span class="filter-count">[[ filterCounts.has_tc && filterCounts.has_tc['No'] || 0 ]]</span>
+        </div>
+        <div class="filter-item" :class="{active: filters.has_tc === 'Yes'}"
+             @click="toggleFilter('has_tc','Yes')">
+          <span>Y [[ t.tcYes ]]</span>
+          <span class="filter-count">[[ filterCounts.has_tc && filterCounts.has_tc['Yes'] || 0 ]]</span>
+        </div>
+      </div>
+
+      <div class="mt-auto pt-2">
+        <hr class="opacity-25 my-1" />
+        <button class="btn btn-sm btn-outline-secondary w-100" @click="resetFilters">
+          [[ t.resetAll ]]
+        </button>
+      </div>
+    </div>
+    </div>
+
+    <!-- ─── Main content ──────────────────────────────────────── -->
+    <div class="flex-grow-1 p-3">
+
+      <!-- Info bar -->
+      <div class="info-bar d-flex align-items-center flex-wrap gap-3 mb-3">
+        <span>[[ t.totalRows ]]: <strong>[[ totalRecordCount ]]</strong></span>
+        <span>[[ t.filtered ]]: <strong>[[ totalCount ]]</strong></span>
+
+        <span v-if="loading" class="updating-status">
+          <i class="fas fa-spinner fa-spin me-1"></i>[[ t.updating ]]
+          [[ updateTimestamp ]]
+        </span>
+        <span v-else-if="lastUpdated" class="text-body-secondary small">
+          [[ updateTimestamp ]]
+        </span>
+
+        <!-- Alert -->
+        <transition name="fade">
+          <div v-if="alertMsg" class="alert py-1 px-3 mb-0 small d-flex align-items-center gap-2 ms-auto"
+               :class="'alert-' + alertType" role="alert">
+            [[ alertMsg ]]
+            <button type="button" class="btn-close btn-sm ms-1" style="font-size:.6rem;"
+                    @click="alertMsg=''"></button>
+          </div>
+        </transition>
+      </div>
+
+      <!-- Table -->
+      <div class="table-container">
+        <table class="table table-bordered table-hover table-sm">
+          <thead :class="theme==='dark' ? 'table-dark' : 'table-primary'">
+            <tr>
+              <th style="min-width:170px;">[[ t.address ]]</th>
+              <th>[[ t.dataSource ]]</th>
+              <th>[[ t.clientType ]]</th>
+              <th>[[ t.clientTier ]]</th>
+              <th>[[ t.review ]]</th>
+              <th>[[ t.freqCycle ]]</th>
+              <th>[[ t.freqTier ]]</th>
+              <th>[[ t.purity ]]</th>
+              <th>[[ t.fundedBy ]]</th>
+              <th>[[ t.totalAmount ]]</th>
+              <th class="text-center">[[ t.txInPeriod ]]</th>
+              <th>[[ t.walletCreated ]]</th>
+              <th>[[ t.collectionDate ]]</th>
+              <th>[[ t.updateTime ]]</th>
+              <th>[[ t.reviewer ]]</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="rec in records" :key="rec.id"
+                :class="updatedIds.includes(rec.id) ? 'row-updated' : ''">
+
+              <!-- Address -->
+              <td>
+                <a :href="'https://etherscan.io/address/' + rec.address"
+                   target="_blank" rel="noopener" class="addr-link"
+                   :class="theme==='dark' ? 'text-info' : 'text-primary'">
+                  [[ fmtAddr(rec.address) ]]
+                  <i class="fas fa-external-link-alt ms-1" style="font-size:.65rem;"></i>
+                </a>
+              </td>
+
+              <!-- Data Source (badge) -->
+              <td class="text-center">
+                <span class="badge" :class="'badge-source-' + rec.source">[[ rec.source ]]</span>
+              </td>
+
+              <!-- Client Type (dropdown) -->
+              <td class="editable-cell">
+                <select class="cell-select form-select" v-model="rec.type"
+                        @focus="expandedCell=rec.id+'_type'"
+                        @blur="expandedCell=null"
+                        @change="save(rec,'type')">
+                  <template v-if="expandedCell===rec.id+'_type'">
+                    <option value="U">U [[ t.realUser ]]</option>
+                    <option value="E">E [[ t.exchange ]]</option>
+                    <option value="S">S [[ t.script ]]</option>
+                    <option value="AP">AP [[ t.malicious ]]</option>
+                    <option value="A">A [[ t.bridge ]]</option>
+                  </template>
+                  <template v-else>
+                    <option value="U">U</option>
+                    <option value="E">E</option>
+                    <option value="S">S</option>
+                    <option value="AP">AP</option>
+                    <option value="A">A</option>
+                  </template>
+                </select>
+              </td>
+
+              <!-- Client Tier (dropdown) -->
+              <td class="editable-cell">
+                <select class="cell-select form-select" v-model="rec.tier"
+                        @focus="expandedCell=rec.id+'_tier'"
+                        @blur="expandedCell=null"
+                        @change="save(rec,'tier')">
+                  <template v-if="expandedCell===rec.id+'_tier'">
+                    <option v-for="opt in ['L1','L2','L3','L4','L5']" :key="opt" :value="opt">[[ opt ]] [[ tierLabel(opt) ]]</option>
+                  </template>
+                  <template v-else>
+                    <option v-for="opt in ['L1','L2','L3','L4','L5']" :key="opt" :value="opt">[[ opt ]]</option>
+                  </template>
+                </select>
+              </td>
+
+              <!-- Review (dropdown) -->
+              <td class="editable-cell">
+                <select class="cell-select form-select" v-model="rec.review"
+                        @focus="expandedCell=rec.id+'_review'"
+                        @blur="expandedCell=null"
+                        @change="saveRaw(rec,{review: rec.review})">
+                  <template v-if="expandedCell===rec.id+'_review'">
+                    <option value="A">A [[ t.auto ]]</option>
+                    <option value="M">M [[ t.manual ]]</option>
+                  </template>
+                  <template v-else>
+                    <option value="A">A</option>
+                    <option value="M">M</option>
+                  </template>
+                </select>
+              </td>
+
+              <!-- Freq Cycle (dropdown) -->
+              <td class="editable-cell">
+                <select class="cell-select form-select" v-model="rec.freq_cycle"
+                        @focus="expandedCell=rec.id+'_freq_cycle'"
+                        @blur="expandedCell=null"
+                        @change="save(rec,'freq_cycle')">
+                  <template v-if="expandedCell===rec.id+'_freq_cycle'">
+                    <option value="D">D [[ t.day ]]</option>
+                    <option value="W">W [[ t.week ]]</option>
+                    <option value="M">M [[ t.month ]]</option>
+                    <option value="Y">Y [[ t.year ]]</option>
+                  </template>
+                  <template v-else>
+                    <option value="D">D</option>
+                    <option value="W">W</option>
+                    <option value="M">M</option>
+                    <option value="Y">Y</option>
+                  </template>
+                </select>
+              </td>
+
+              <!-- Freq Tier (dropdown) -->
+              <td class="editable-cell">
+                <select class="cell-select form-select" v-model="rec.freq_tier"
+                        @focus="expandedCell=rec.id+'_freq_tier'"
+                        @blur="expandedCell=null"
+                        @change="save(rec,'freq_tier')">
+                  <template v-if="expandedCell===rec.id+'_freq_tier'">
+                    <option v-for="opt in ['F1','F2','F3','F4','F5']" :key="opt" :value="opt">[[ opt ]] [[ freqTierLabel(opt) ]]</option>
+                  </template>
+                  <template v-else>
+                    <option v-for="opt in ['F1','F2','F3','F4','F5']" :key="opt" :value="opt">[[ opt ]]</option>
+                  </template>
+                </select>
+              </td>
+
+              <!-- Purity (dropdown) -->
+              <td class="editable-cell">
+                <select class="cell-select form-select" v-model="rec.purity"
+                        @focus="expandedCell=rec.id+'_purity'"
+                        @blur="expandedCell=null"
+                        @change="save(rec,'purity')">
+                  <template v-if="expandedCell===rec.id+'_purity'">
+                    <option value="C">C [[ t.clean ]]</option>
+                    <option value="P">P [[ t.toxic ]]</option>
+                  </template>
+                  <template v-else>
+                    <option value="C">C</option>
+                    <option value="P">P</option>
+                  </template>
+                </select>
+              </td>
+
+              <!-- Funded By -->
+              <td>
+                <span v-if="rec.funded_by" class="addr-link text-body-secondary"
+                      :title="rec.funded_by">
+                  [[ fmtAddr(rec.funded_by) ]]
+                </span>
+                <span v-else class="text-muted">&mdash;</span>
+              </td>
+
+              <!-- Total Amount -->
+              <td class="text-end">
+                <div>[[ fmtUSD(rec.balance) ]]</div>
+                <div class="text-muted" style="font-size:0.7rem;">([[ rec.token_count || 0 ]] Tokens)</div>
+              </td>
+
+              <!-- TX in Period -->
+              <td class="text-center">[[ rec.tx_in_period ]]</td>
+
+              <!-- Wallet Created -->
+              <td>
+                <span v-if="rec.wallet_created">[[ rec.wallet_created ]]</span>
+                <span v-else class="text-muted">&mdash;</span>
+              </td>
+
+              <!-- Collection Date -->
+              <td>
+                <span v-if="rec.collection_date">[[ rec.collection_date ]]</span>
+                <span v-else class="text-muted">&mdash;</span>
+              </td>
+
+              <!-- Update Time -->
+              <td>
+                <span v-if="rec.updated_at">[[ fmtUpdateTime(rec.updated_at) ]]</span>
+                <span v-else class="text-muted">&mdash;</span>
+              </td>
+
+              <!-- Reviewer -->
+              <td>
+                <span>[[ reviewerLabel(rec.reviewer) ]]</span>
+              </td>
+            </tr>
+
+            <!-- Empty state -->
+            <tr v-if="records.length === 0">
+              <td colspan="15" class="text-center text-muted py-5">
+                <i class="fas fa-inbox fa-2x d-block mb-2"></i>
+                [[ t.noData ]]
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ─── Pagination bar ──────────────────────────────────── -->
+      <div class="d-flex align-items-center justify-content-between mt-2 flex-wrap gap-2"
+           v-if="totalCount > 0">
+
+        <!-- Info -->
+        <div class="text-body-secondary small">
+          [[ t.page ]] <strong>[[ currentPage ]]</strong> / <strong>[[ totalPages ]]</strong>
+          &nbsp;&middot;&nbsp; [[ t.total ]]: <strong>[[ totalCount ]]</strong>
+          &nbsp;&middot;&nbsp; [[ t.rowsPerPage ]]: <strong>[[ pageSize ]]</strong>
+        </div>
+
+        <!-- Controls -->
+        <div class="d-flex gap-1 align-items-center flex-wrap">
+
+          <!-- First + Prev -->
+          <button class="btn btn-sm btn-outline-secondary" @click="loadPage(1)"
+                  :disabled="currentPage === 1">
+            <i class="fas fa-angles-left"></i>
+          </button>
+          <button class="btn btn-sm btn-outline-secondary" @click="loadPage(currentPage - 1)"
+                  :disabled="!prevUrl">
+            <i class="fas fa-chevron-left"></i> [[ t.prev ]]
+          </button>
+
+          <!-- Page pills -->
+          <template v-for="p in pageRange">
+            <button class="btn btn-sm"
+                    :class="p === currentPage ? 'btn-primary' : 'btn-outline-secondary'"
+                    @click="loadPage(p)">[[ p ]]</button>
+          </template>
+
+          <!-- Next + Last -->
+          <button class="btn btn-sm btn-outline-secondary" @click="loadPage(currentPage + 1)"
+                  :disabled="!nextUrl">
+            [[ t.next ]] <i class="fas fa-chevron-right"></i>
+          </button>
+          <button class="btn btn-sm btn-outline-secondary" @click="loadPage(totalPages)"
+                  :disabled="currentPage === totalPages">
+            <i class="fas fa-angles-right"></i>
+          </button>
+        </div>
+      </div>
+
+    </div><!-- /main -->
+  </div>
+
+  <!-- ═══ Fetch Progress Toast ═══════════════════════════════════ -->
+  <!-- ═══ Token Refresh Toast ══════════════════════════════════ -->
+  <div v-if="tokenLoading || tokenDone" class="fetch-toast" style="bottom:88px;">
+    <div class="progress rounded-0" style="height:3px;">
+      <div class="progress-bar progress-bar-striped"
+           :class="tokenLoading ? 'progress-bar-animated bg-warning' : 'bg-success'"
+           :style="{width: (tokenTotal > 0 ? Math.round(tokenCurrent/tokenTotal*100) : 0) + '%'}"></div>
+    </div>
+    <div class="px-3 py-2 d-flex align-items-center gap-2 small">
+      <i v-if="tokenLoading" class="fas fa-spinner fa-spin text-warning"></i>
+      <i v-else class="fas fa-check-circle text-success"></i>
+      <span v-if="tokenLoading">
+        Refreshing tokens…
+        <span class="text-body-secondary ms-1">[[ tokenCurrent ]]/[[ tokenTotal ]]</span>
+      </span>
+      <span v-else>
+        Tokens updated — <strong>[[ tokenUpdated ]]</strong> records refreshed
+      </span>
+    </div>
+  </div>
+
+  <div v-if="loading || fetchDone" class="fetch-toast">
+    <!-- thin progress bar on top -->
+    <div class="progress rounded-0" style="height:3px;">
+      <div class="progress-bar progress-bar-striped"
+           :class="loading ? 'progress-bar-animated' : 'bg-success'"
+           :style="{width: (fetchDone && !loading ? 100 : fetchProgress) + '%'}"></div>
+    </div>
+    <!-- status row -->
+    <div class="px-3 py-2 d-flex align-items-center gap-2 small">
+      <i v-if="loading" class="fas fa-spinner fa-spin text-primary"></i>
+      <i v-else class="fas fa-check-circle text-success"></i>
+      <span v-if="loading">
+        Updating data…
+        <span class="text-body-secondary ms-1">[[ fetchCurrent ]]/[[ fetchTotal ]] &nbsp;([[ Math.round(fetchProgress) ]]%)</span>
+      </span>
+      <span v-else>
+        Done &mdash; <strong>[[ liveAdded ]]</strong> added, <strong>[[ liveUpdated ]]</strong> updated
+      </span>
+      <span class="ms-auto text-body-secondary">[[ fmtElapsed(loading ? fetchElapsed : fetchDoneTime) ]]</span>
+    </div>
+  </div>
+
+</div><!-- /#app -->
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/vue@2.7.14/dist/vue.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+
+<script>
+/* ── i18n ─────────────────────────────────────────────────────── */
+const I18N = {
+  en: {
+    title: 'Etherium Database',
+    dataSource: 'DATA SOURCE', clientType: 'CLIENT TYPE', clientTier: 'CLIENT TIER',
+    review: 'Review', freqCycle: 'Freq Cycle', freqTier: 'Freq Tier',
+    hasTC: 'HAS TC', purity: 'Purity', addressPurity: 'ADDRESS PURITY',
+    txInPeriod: 'TX in Period', address: 'Address',
+    fundedBy: 'Funded By', totalAmount: 'Total Amount',
+    walletCreated: 'Wallet Created', collectionDate: 'Collection Date',
+    updateTime: 'Update Time', reviewer: 'Reviewer',
+    realTime: 'Real-time', historical: 'Historical',
+    realUser: 'Real user', exchange: 'Exchange',
+    script: 'Script', malicious: 'Malicious', bridge: 'Bridge',
+    auto: 'Auto', manual: 'Manual',
+    day: 'Day', week: 'Week', month: 'Month', year: 'Year',
+    clean: 'Clean', toxic: 'Toxic', tcNo: 'No', tcYes: 'Yes',
+    manualReview: 'Manual Review', aiReview: 'AI Review',
+    downloadCSV: 'Download CSV', resetAll: 'Reset All', actions: 'Actions',
+    totalRows: 'Total Rows', filtered: 'Filtered', updating: 'Updating...',
+    showing: 'Showing', total: 'Total', rowsPerPage: 'Rows / page',
+    noData: 'No records. Click "Actions" to fetch wallets.',
+    lightMode: 'Light', darkMode: 'Dark',
+    fetchOk: 'Fetch complete', fetchErr: 'Fetch failed — try again.',
+    newAdded: 'new added', oldUpdated: 'updated',
+    saveOk: 'Saved', saveErr: 'Save failed', records: 'records',
+    page: 'Page', prev: 'Prev', next: 'Next',
+    f1: '0 TX', f2: '1-3 TX', f3: '4-10 TX', f4: '11-19 TX', f5: '20+ TX',
+    l1: '<10k', l2: '10k-99.9k', l3: '100k-999.9k', l4: '1M-9.99M', l5: '10M+',
+  },
+  zh: {
+    title: 'Etherium Database',
+    dataSource: '数据来源', clientType: '客户类型', clientTier: '客户层级',
+    review: '审核', freqCycle: '频率周期', freqTier: '频率层级',
+    hasTC: '有交易', purity: '纯度', addressPurity: '地址纯度',
+    txInPeriod: '期间交易数', address: '地址',
+    fundedBy: '资金来源', totalAmount: '总金额',
+    walletCreated: '钱包创建', collectionDate: '采集日期',
+    updateTime: '更新时间', reviewer: '审核人',
+    realTime: '实时', historical: '历史',
+    realUser: '真实用户', exchange: '交易所',
+    script: '脚本', malicious: '恶意', bridge: '桥接',
+    auto: '自动', manual: '手动',
+    day: '日', week: '周', month: '月', year: '年',
+    clean: '干净', toxic: '有毒', tcNo: '没有', tcYes: '有',
+    manualReview: '人工审核', aiReview: 'AI审核',
+    downloadCSV: '下载 CSV', resetAll: '重置全部', actions: '操作',
+    totalRows: '总行数', filtered: '已筛选', updating: '更新中...',
+    showing: '显示', total: '总计', rowsPerPage: '行/页',
+    noData: '暂无记录，点击"操作"加载钱包。',
+    lightMode: '亮色', darkMode: '暗色',
+    fetchOk: '获取完成', fetchErr: '获取失败，请重试。',
+    newAdded: '条新增', oldUpdated: '条更新',
+    saveOk: '已保存', saveErr: '保存失败', records: '条记录',
+    page: '第', prev: '上一页', next: '下一页',
+    f1: '0笔', f2: '1-3笔', f3: '4-10笔', f4: '11-19笔', f5: '20+笔',
+    l1: '<1万', l2: '1万-9.9万', l3: '10万-99.9万', l4: '100万-999万', l5: '1000万+',
+  },
+  vi: {
+    title: 'Etherium Database',
+    dataSource: 'NGUỒN DỮ LIỆU', clientType: 'LOẠI KHÁCH HÀNG', clientTier: 'CẤP KHÁCH HÀNG',
+    review: 'Xem Xét', freqCycle: 'Chu Kỳ Tần Suất', freqTier: 'Mức Tần Suất',
+    hasTC: 'CÓ GD', purity: 'Độ Tinh', addressPurity: 'ĐỘ TINH ĐỊA CHỈ',
+    txInPeriod: 'GD Trong Kỳ', address: 'Địa Chỉ',
+    fundedBy: 'Tài Trợ Bởi', totalAmount: 'Tổng Số Tiền',
+    walletCreated: 'Ví Tạo Lúc', collectionDate: 'Ngày Thu Thập',
+    updateTime: 'Thời Gian CN', reviewer: 'Người Duyệt',
+    realTime: 'Thời gian thực', historical: 'Lịch sử',
+    realUser: 'Người dùng thực', exchange: 'Sàn giao dịch',
+    script: 'Script', malicious: 'Độc hại', bridge: 'Cầu nối',
+    auto: 'Tự động', manual: 'Thủ công',
+    day: 'Ngày', week: 'Tuần', month: 'Tháng', year: 'Năm',
+    clean: 'Sạch', toxic: 'Độc hại', tcNo: 'Không', tcYes: 'Có',
+    manualReview: 'Duyệt Thủ Công', aiReview: 'AI Duyệt',
+    downloadCSV: 'Tải CSV', resetAll: 'Đặt Lại', actions: 'Thao Tác',
+    totalRows: 'Tổng Hàng', filtered: 'Đã Lọc', updating: 'Đang cập nhật...',
+    showing: 'Hiển Thị', total: 'Tổng', rowsPerPage: 'Hàng / trang',
+    noData: 'Chưa có bản ghi. Nhấn "Thao Tác" để nạp ví.',
+    lightMode: 'Sáng', darkMode: 'Tối',
+    fetchOk: 'Tải hoàn tất', fetchErr: 'Lỗi tải — thử lại.',
+    newAdded: 'mới thêm', oldUpdated: 'đã cập nhật',
+    saveOk: 'Đã lưu', saveErr: 'Lưu thất bại', records: 'bản ghi',
+    page: 'Trang', prev: 'Trước', next: 'Tiếp',
+    f1: '0 GD', f2: '1-3 GD', f3: '4-10 GD', f4: '11-19 GD', f5: '20+ GD',
+    l1: '<10k', l2: '10k-99.9k', l3: '100k-999.9k', l4: '1M-9.99M', l5: '10M+',
+  },
+};
+
+new Vue({
+  el: '#app',
+  delimiters: ['[[', ']]'],
+
+  data: {
+    records: [],
+    filters: {
+      source: '', type: '', tier: '', review: '',
+      freq_cycle: '', freq_tier: '', purity: '', has_tc: ''
+    },
+    filterCounts: { source:{}, type:{}, tier:{}, review:{}, freq_cycle:{}, freq_tier:{}, purity:{}, has_tc:{} },
+    totalRecordCount: 0,
+    theme: localStorage.getItem('eth_theme') || 'dark',
+    currentLang: localStorage.getItem('eth_lang') || 'en',
+    loading: false,
+    fetchProgress: 0,
+    fetchElapsed: 0,
+    fetchCurrent: 0,
+    fetchTotal: 0,
+    showModal: false,
+    fetchLog: [],
+    liveAdded: 0,
+    liveUpdated: 0,
+    fetchDone: false,
+    fetchDoneTime: 0,
+    _elapsedTimer: null,
+    updatedIds: [],
+    alertMsg: '', alertType: 'success',
+    lastUpdated: null, _alertTimer: null,
+    // Pagination
+    currentPage: 1,
+    pageSize: parseInt(localStorage.getItem('eth_page_size')) || 20,
+    totalCount: 0,
+    nextUrl: null,
+    prevUrl: null,
+    expandedCell: null,
+    tokenLoading: false,
+    tokenCurrent: 0,
+    tokenTotal: 0,
+    tokenUpdated: 0,
+    tokenDone: false,
+  },
+
+  computed: {
+    t() { return I18N[this.currentLang]; },
+
+    totalPages() { return Math.max(1, Math.ceil(this.totalCount / this.pageSize)); },
+
+    pageRange() {
+      const total = this.totalPages;
+      if (total <= 1) return [];
+      const cur = this.currentPage, delta = 2;
+      const start = Math.max(1, cur - delta);
+      const end   = Math.min(total, cur + delta);
+      const range = [];
+      for (let i = start; i <= end; i++) range.push(i);
+      return range;
+    },
+
+    csvExportUrl() {
+      const p = new URLSearchParams();
+      Object.entries(this.filters).forEach(([k,v]) => { if (v) p.append(k, v); });
+      return '/api/wallets/export_csv/?' + p.toString();
+    },
+
+    updateTimestamp() {
+      if (this.lastUpdated) return this.lastUpdated;
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth()+1).padStart(2,'0');
+      const d = String(now.getDate()).padStart(2,'0');
+      const hh = String(now.getHours()).padStart(2,'0');
+      const mm = String(now.getMinutes()).padStart(2,'0');
+      return y+'/'+m+'/'+d+' '+hh+':'+mm;
+    },
+  },
+
+  watch: {
+    theme(val) {
+      document.documentElement.setAttribute('data-bs-theme', val);
+      localStorage.setItem('eth_theme', val);
+    },
+    currentLang(val) { localStorage.setItem('eth_lang', val); },
+    filters: { deep: true, handler() { this.loadPage(1); } },
+  },
+
+  mounted() {
+    document.documentElement.setAttribute('data-bs-theme', this.theme);
+    this.loadPage(1);
+    this.loadFilterCounts();
+    this.refreshTokens();
+  },
+
+  methods: {
+    /* ── Toggle sidebar filter ── */
+    toggleFilter(field, value) {
+      if (this.filters[field] === value) {
+        this.filters[field] = '';
+      } else {
+        this.filters[field] = value;
+      }
+    },
+
+    /* ── Load filter counts ── */
+    loadFilterCounts() {
+      axios.get('/api/wallets/filter_counts/')
+        .then(res => {
+          const d = res.data;
+          // Use $set for each key so Vue 2 fires the reactive setter
+          // and re-renders sidebar counts reliably
+          ['source','type','tier','review','freq_cycle','freq_tier','purity','has_tc'].forEach(key => {
+            this.$set(this.filterCounts, key, d[key] || {});
+          });
+          this.totalRecordCount = d.total || 0;
+        })
+        .catch(() => {});
+    },
+
+    /* ── Load a page from backend ── */
+    loadPage(page) {
+      if (page < 1 || (this.totalPages > 1 && page > this.totalPages)) return;
+      this.currentPage = page;
+
+      const params = { page_size: this.pageSize };
+      Object.entries(this.filters).forEach(([k,v]) => { if (v) params[k] = v; });
+      if (page > 1) params.page = page;
+
+      axios.get('/api/wallets/', { params })
+        .then(res => {
+          const d = res.data;
+          if (d && d.results !== undefined) {
+            this.records    = d.results;
+            this.totalCount = d.count;
+            this.nextUrl    = d.next;
+            this.prevUrl    = d.previous;
+          } else {
+            this.records    = Array.isArray(d) ? d : [];
+            this.totalCount = this.records.length;
+            this.nextUrl = this.prevUrl = null;
+          }
+        })
+        .catch(() => this.showAlert(this.t.fetchErr, 'danger'));
+    },
+
+    onPageSizeChange() {
+      localStorage.setItem('eth_page_size', this.pageSize);
+      this.loadPage(1);
+    },
+
+    /* ── Refresh token counts for all existing records ── */
+    refreshTokens() {
+      if (this.tokenLoading) return;
+      this.tokenLoading = true;
+      this.tokenCurrent = 0;
+      this.tokenTotal   = 0;
+      this.tokenUpdated = 0;
+      this.tokenDone    = false;
+
+      axios.post('/api/wallets/refresh_tokens/')
+        .then(() => {
+          const poll = setInterval(() => {
+            axios.get('/api/wallets/refresh_tokens_progress/')
+              .then(r => {
+                const d = r.data;
+                this.tokenCurrent = d.current || 0;
+                this.tokenTotal   = d.total   || 0;
+                this.tokenUpdated = d.updated || 0;
+                if (!d.running) {
+                  clearInterval(poll);
+                  this.tokenLoading = false;
+                  this.tokenDone = true;
+                  // Reload visible rows so token_count column updates
+                  setTimeout(() => this.loadPage(this.currentPage), 300);
+                  setTimeout(() => { this.tokenDone = false; }, 5000);
+                }
+              })
+              .catch(() => clearInterval(poll));
+          }, 800);
+        })
+        .catch(err => {
+          this.tokenLoading = false;
+          const msg = err.response && err.response.data && err.response.data.error;
+          alert(msg || 'Failed to start token refresh.');
+        });
+    },
+
+    /* ── Pull fresh wallets from Etherscan ── */
+    fetchData() {
+      this.loading = true;
+      this.fetchProgress = 0;
+      this.fetchElapsed = 0;
+      this.fetchCurrent = 0;
+      this.fetchTotal   = 1000;
+      this.fetchLog     = [];
+      this.liveAdded    = 0;
+      this.liveUpdated  = 0;
+      this.fetchDone    = false;
+      this.fetchDoneTime = 0;
+      clearInterval(this._elapsedTimer);
+      this._elapsedTimer = setInterval(() => { this.fetchElapsed++; }, 1000);
+
+      const pollTimer = setInterval(() => {
+        axios.get('/api/wallets/fetch_progress/')
+          .then(res => {
+            const { current, total, log, added, updated, running } = res.data;
+            if (total > 0) {
+              this.fetchTotal   = total;
+              this.fetchCurrent = Math.min(current, total);
+              this.fetchProgress = Math.min(99, Math.round((this.fetchCurrent / total) * 100));
+            }
+            if (running && Array.isArray(log) && log.length > this.fetchLog.length) {
+              this.fetchLog = log;
+              this.liveAdded   = added || 0;
+              this.liveUpdated = updated || 0;
+              this.$nextTick(() => {
+                const el = document.getElementById('fetchLogBody');
+                if (el) el.scrollTop = el.scrollHeight;
+              });
+            }
+          })
+          .catch(() => {});
+      }, 800);
+
+      axios.post('/api/wallets/fetch/', {}, { timeout: 900000 })
+        .then(res => {
+          const added   = res.data.added       || 0;
+          const updated = res.data.updated     || 0;
+          this.updatedIds = res.data.updated_ids || [];
+          const now = new Date();
+          const y = now.getFullYear();
+          const m = String(now.getMonth()+1).padStart(2,'0');
+          const d = String(now.getDate()).padStart(2,'0');
+          const hh = String(now.getHours()).padStart(2,'0');
+          const mm = String(now.getMinutes()).padStart(2,'0');
+          this.lastUpdated = y+'/'+m+'/'+d+' '+hh+':'+mm;
+          this.liveAdded   = added;
+          this.liveUpdated = updated;
+          this.fetchDone   = true;
+          this.fetchDoneTime = this.fetchElapsed;
+          this.loadPage(1);
+          this.loadFilterCounts();
+          setTimeout(() => { this.updatedIds = []; }, 10000);
+          setTimeout(() => { this.fetchDone = false; }, 4000);
+        })
+        .catch(() => {
+          this.showAlert(this.t.fetchErr, 'danger');
+          this.fetchDone = true;
+        })
+        .finally(() => {
+          clearInterval(pollTimer);
+          clearInterval(this._elapsedTimer);
+          this.fetchProgress = 100;
+          setTimeout(() => {
+            this.loading = false;
+            this.fetchProgress = 0;
+            this.fetchElapsed = 0;
+            this.fetchCurrent = 0;
+            this.fetchTotal   = 0;
+          }, 500);
+        });
+    },
+
+    closeModal() {
+      this.showModal = false;
+      this.loadPage(1);
+    },
+
+    /* ── Save editable field (marks review = M) ── */
+    save(rec, field) {
+      rec.review = 'M';
+      rec.reviewer = 'MR';
+      this.saveRaw(rec, { [field]: rec[field], review: 'M', reviewer: 'MR' });
+    },
+
+    saveRaw(rec, payload) {
+      axios.patch('/api/wallets/' + rec.id + '/', payload)
+        .then(res => {
+          if (res.data && res.data.updated_at) {
+            rec.updated_at = res.data.updated_at;
+          }
+          this.showAlert(this.t.saveOk, 'success');
+          setTimeout(() => this.loadFilterCounts(), 200);
+        })
+        .catch(() => this.showAlert(this.t.saveErr, 'danger'));
+    },
+
+    resetFilters() {
+      this.filters = {
+        source: '', type: '', tier: '', review: '',
+        freq_cycle: '', freq_tier: '', purity: '', has_tc: ''
+      };
+    },
+
+    toggleTheme() { this.theme = this.theme === 'dark' ? 'light' : 'dark'; },
+
+    /* ── Formatting helpers ── */
+    fmtElapsed(s) {
+      const m = Math.floor(s / 60);
+      const sec = s % 60;
+      return m > 0 ? m+'m '+String(sec).padStart(2,'0')+'s' : sec+'s';
+    },
+    fmtAddr(a) { return a ? a.slice(0,8) + '\u2026' + a.slice(-6) : '\u2014'; },
+    fmtUSD(v) {
+      if (v == null) return '$0';
+      return '$' + Math.floor(parseFloat(v)).toLocaleString('en-US');
+    },
+    fmtUpdateTime(dt) {
+      if (!dt) return '\u2014';
+      const d = new Date(dt);
+      const mo = String(d.getMonth()+1).padStart(2,'0');
+      const da = String(d.getDate()).padStart(2,'0');
+      const hh = String(d.getHours()).padStart(2,'0');
+      const mm = String(d.getMinutes()).padStart(2,'0');
+      return mo+'-'+da+' | '+hh+':'+mm;
+    },
+    reviewerLabel(code) {
+      if (code === 'AR') return this.t.aiReview;
+      return this.t.manualReview;
+    },
+    tierLabel(tier) {
+      const map = { L1: this.t.l1, L2: this.t.l2, L3: this.t.l3, L4: this.t.l4, L5: this.t.l5 };
+      return map[tier] || '';
+    },
+    freqTierLabel(ft) {
+      const map = { F1: this.t.f1, F2: this.t.f2, F3: this.t.f3, F4: this.t.f4, F5: this.t.f5 };
+      return map[ft] || '';
+    },
+    showAlert(msg, type) {
+      this.alertMsg = msg; this.alertType = type;
+      clearTimeout(this._alertTimer);
+      this._alertTimer = setTimeout(() => { this.alertMsg = ''; }, 10000);
+    },
+  },
+});
+</script>
+</body>
+</html>

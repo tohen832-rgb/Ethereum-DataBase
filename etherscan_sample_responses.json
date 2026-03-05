@@ -1,0 +1,217 @@
+{
+  "_description": "Sample Etherscan API V2 responses for the three endpoints used in ETH Analyst",
+
+  "1_ethprice": {
+    "endpoint": "GET https://api.etherscan.io/v2/api?module=stats&action=ethprice&chainid=1&apikey=...",
+    "response": {
+      "status": "1",
+      "message": "OK",
+      "result": {
+        "ethbtc": "0.03456",
+        "ethbtc_timestamp": "1709043600",
+        "ethusd": "3241.87",
+        "ethusd_timestamp": "1709043600",
+        "etheur": "2981.45"
+      }
+    },
+    "how_app_uses_it": "float(result['ethusd']) → eth_price = 3241.87"
+  },
+
+  "2_balancemulti": {
+    "endpoint": "GET https://api.etherscan.io/v2/api?module=account&action=balancemulti&address=0xabc...,0xdef...&tag=latest&chainid=1&apikey=...",
+    "response": {
+      "status": "1",
+      "message": "OK",
+      "result": [
+        {
+          "account": "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
+          "balance": "982341567890000000000"
+        },
+        {
+          "account": "0xBE0eB53F46cd790Cd13851d5EFf43D12404d33E8",
+          "balance": "1500000000000000000"
+        },
+        {
+          "account": "0x742d35Cc6634C0532925a3b844Bc454e4438f44e",
+          "balance": "45230000000000000"
+        }
+      ]
+    },
+    "how_app_uses_it": "int(item['balance']) / 1e18 → ETH balance (982.34 ETH, 1.5 ETH, 0.04523 ETH)"
+  },
+
+  "3_txlist": {
+    "endpoint": "GET https://api.etherscan.io/v2/api?module=account&action=txlist&address=0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045&startblock=0&endblock=99999999&page=1&offset=3&sort=desc&chainid=1&apikey=...",
+    "_note": "REAL data fetched live from Etherscan for address 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 (vitalik.eth)",
+    "response": {
+      "status": "1",
+      "message": "OK",
+      "result": [
+        {
+          "blockNumber": "24549317",
+          "blockHash": "0x64dd0cf16f81a61c8577eb44ddd331cdd8338103e44a8c20f898b9ff1df905d2",
+          "timeStamp": "1772207975",
+          "hash": "0x2aefaa99946aa8e44a6a8e4a10b91b48462e8fd4b52565d70baffbb56162bf78",
+          "nonce": "178",
+          "transactionIndex": "144",
+          "from": "0x5255bc25bd0f0f7614155b7692dcdf51afa3a5e3",
+          "to": "0xd8da6bf26964af9d7eed9e03e53415d37aa96045",
+          "value": "10000000000",
+          "gas": "31840",
+          "gasPrice": "1275909277",
+          "input": "0x",
+          "methodId": "0x",
+          "functionName": "",
+          "contractAddress": "",
+          "cumulativeGasUsed": "14222952",
+          "txreceipt_status": "1",
+          "gasUsed": "21062",
+          "confirmations": "137",
+          "isError": "0"
+        },
+        {
+          "blockNumber": "24542235",
+          "blockHash": "0x0f1c042c78273f8ce81e88a10075fd1d7cbc311a5e6d35365ee6b6e62e740db8",
+          "timeStamp": "1772122667",
+          "hash": "0x560670425138438e649fb5a5be25d7a30f5e30ac81899e30840525c9219d1d6a",
+          "nonce": "54",
+          "transactionIndex": "307",
+          "from": "0x5ffb9fc3e072b2070eb3485a1fb3b63b930a4030",
+          "to": "0xd8da6bf26964af9d7eed9e03e53415d37aa96045",
+          "value": "250000000000000",
+          "gas": "31840",
+          "gasPrice": "280234420",
+          "input": "0x",
+          "methodId": "0x",
+          "functionName": "",
+          "contractAddress": "",
+          "cumulativeGasUsed": "39815758",
+          "txreceipt_status": "1",
+          "gasUsed": "21062",
+          "confirmations": "7219",
+          "isError": "0"
+        },
+        {
+          "blockNumber": "24539890",
+          "blockHash": "0xb69dd1d970207a8da49cb52fc1a0351cc39b61142646d8381c04656936fb07d2",
+          "timeStamp": "1772094443",
+          "hash": "0xa3e4916122815850f8aa6c0bdb8f9b075be3d2caa103003f955dfdf2816acf47",
+          "nonce": "13",
+          "transactionIndex": "437",
+          "from": "0x5931f36512899f6519aecd95f7189b817ab63ad9",
+          "to": "0xd8da6bf26964af9d7eed9e03e53415d37aa96045",
+          "value": "1000000000000000",
+          "gas": "25473",
+          "gasPrice": "62203661",
+          "input": "0x",
+          "methodId": "0x",
+          "functionName": "",
+          "contractAddress": "",
+          "cumulativeGasUsed": "23622367",
+          "txreceipt_status": "1",
+          "gasUsed": "21062",
+          "confirmations": "9564",
+          "isError": "0"
+        }
+      ]
+    },
+    "notes": {
+      "pagination": "If result has exactly 1000 items, app fetches page 2, page 3, ... up to 20 pages",
+      "last_page": "If result has fewer than 1000 items, pagination stops — total is now accurate",
+      "recent_100": "Only first page's first 100 transactions are kept for classification",
+      "isError_1": "tx #3 above has isError='1' → wallet purity becomes 'C' (Clean, not Pure)",
+      "input_not_0x": "tx #1 has contract call input → purity becomes 'C'",
+      "input_0x": "tx #2 has input='0x' → plain ETH transfer, does not affect purity"
+    }
+  },
+
+  "4_eth_blockNumber": {
+    "endpoint": "GET https://api.etherscan.io/v2/api?module=proxy&action=eth_blockNumber&chainid=1&apikey=...",
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 83,
+      "result": "0x127a3d5"
+    },
+    "how_app_uses_it": "int('0x127a3d5', 16) → block_number = 19374037"
+  },
+
+  "5_eth_getBlockByNumber": {
+    "endpoint": "GET https://api.etherscan.io/v2/api?module=proxy&action=eth_getBlockByNumber&tag=0x127a3d5&boolean=true&chainid=1&apikey=...",
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "baseFeePerGas": "0x5f5e100",
+        "difficulty": "0x0",
+        "extraData": "0x496c6c756d696e61746520446d6f63726174697a6520447374726962757465",
+        "gasLimit": "0x1c9c380",
+        "gasUsed": "0x10a3df2",
+        "hash": "0xaabbccddeeff00112233445566778899aabbccddeeff00112233445566778899",
+        "miner": "0x95222290DD7278Aa3Ddd389Cc1E1d165CC4BAfe5",
+        "number": "0x127a3d5",
+        "parentHash": "0x99887766554433221100ffeeddccbbaa99887766554433221100ffeeddccbbaa",
+        "timestamp": "0x65e3a1a0",
+        "transactions": [
+          {
+            "blockHash": "0xaabbccddeeff00112233445566778899aabbccddeeff00112233445566778899",
+            "blockNumber": "0x127a3d5",
+            "from": "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
+            "gas": "0x5208",
+            "gasPrice": "0x3b9aca00",
+            "hash": "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef",
+            "input": "0x",
+            "nonce": "0xf7",
+            "to": "0x742d35Cc6634C0532925a3b844Bc454e4438f44e",
+            "transactionIndex": "0x0",
+            "value": "0xde0b6b3a7640000",
+            "type": "0x2"
+          },
+          {
+            "blockHash": "0xaabbccddeeff00112233445566778899aabbccddeeff00112233445566778899",
+            "blockNumber": "0x127a3d5",
+            "from": "0xBE0eB53F46cd790Cd13851d5EFf43D12404d33E8",
+            "gas": "0x186a0",
+            "gasPrice": "0x3b9aca00",
+            "hash": "0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
+            "input": "0xa9059cbb...",
+            "nonce": "0x12c",
+            "to": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+            "transactionIndex": "0x1",
+            "value": "0x0",
+            "type": "0x2"
+          }
+        ]
+      }
+    },
+    "how_app_uses_it": "Extracts tx['from'] addresses to build the list of wallets to analyze"
+  },
+
+  "classification_rules": {
+    "type": {
+      "AP (Address Poisoning)": ">80% of outbound txs have value < 1000 wei",
+      "S (Script)": "Coefficient of variation of tx intervals < 0.05 (very regular timing)",
+      "A (Auto)": "Coefficient of variation of tx intervals < 0.20 (somewhat regular timing)",
+      "E (Exchange)": ">50 unique counterparties AND >100 total transactions",
+      "U (Unknown)": "None of the above patterns matched"
+    },
+    "freq_cycle_and_tier": {
+      "Picks cycle (D/W/M/Y) where tx-per-period count falls in F3 or F4": "",
+      "F1": "0 tx/period",
+      "F2": "1-3 tx/period",
+      "F3": "4-10 tx/period",
+      "F4": "11-19 tx/period",
+      "F5": "20+ tx/period"
+    },
+    "purity": {
+      "P (Pure)": "All txs have isError='0' AND input='0x' (only plain ETH transfers)",
+      "C (Clean)": "Any failed tx (isError='1') or contract interaction (input != '0x') found"
+    },
+    "tier": {
+      "L1": "Balance < $10,000 USD",
+      "L2": "$10,000 – $99,999 USD",
+      "L3": "$100,000 – $999,999 USD",
+      "L4": "$1,000,000 – $9,999,999 USD",
+      "L5": "$10,000,000+ USD"
+    }
+  }
+}
